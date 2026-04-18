@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartCAN Pro - Intelligent CAN Debugging System</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-tertiary: #1a1a25;
+            --bg-card: linear-gradient(135deg, #1a1a25 0%, #12121a 100%);
+            --bg-glass: rgba(26,26,37,0.92);
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0b0;
+            --text-muted: #6b6b7b;
+            --accent-primary: #6366f1;
+            --accent-secondary: #8b5cf6;
+            --accent-gradient: linear-gradient(135deg,#6366f1 0%,#8b5cf6 50%,#a855f7 100%);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #3b82f6;
+            --border-color: rgba(255,255,255,0.08);
+            --glow-primary: 0 0 24px rgba(99,102,241,0.4);
+            --glow-success: 0 0 20px rgba(16,185,129,0.4);
+            --glow-danger: 0 0 20px rgba(239,68,68,0.4);
+            --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px;
+            --radius-xl: 24px; --radius-full: 9999px;
+            --transition: 0.25s cubic-bezier(.4,0,.2,1);
+        }
+        [data-theme="light"] {
+            --bg-primary:#f0f2f5; --bg-secondary:#fff; --bg-tertiary:#e8eaf0;
+            --bg-card:linear-gradient(135deg,#fff 0%,#f0f2f5 100%);
+            --bg-glass:rgba(255,255,255,0.95); --text-primary:#1a1a2e;
+            --text-secondary:#4a4a6a; --text-muted:#8a8aa0; --border-color:rgba(0,0,0,0.08);
+        }
+        *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+        html{scroll-behavior:smooth;}
+        body{font-family:'Inter',sans-serif;background:var(--bg-primary);color:var(--text-primary);min-height:100vh;overflow-x:hidden;line-height:1.6;}
+
+        /* LOADING */
+        .loading-screen{position:fixed;inset:0;background:var(--bg-primary);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity .5s,visibility .5s;}
+        .loading-screen.hidden{opacity:0;visibility:hidden;pointer-events:none;}
+        .loading-logo{font-size:48px;font-weight:900;background:var(--accent-gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:24px;}
+        .loading-bar{width:240px;height:4px;background:var(--bg-tertiary);border-radius:99px;overflow:hidden;margin-bottom:16px;}
+        .loading-bar-fill{height:100%;background:var(--accent-gradient);border-radius:99px;animation:loadFill 1.4s ease forwards;}
+        @keyframes loadFill{from{width:0}to{width:100%}}
+        .loading-text{color:var(--text-secondary);font-size:13px;letter-spacing:1px;}
+
+        /* BG */
+        .bg-layer{position:fixed;inset:0;z-index:-1;overflow:hidden;}
+        .bg-layer::before{content:'';position:absolute;inset:-50%;background:radial-gradient(circle at 20% 80%,rgba(99,102,241,.12) 0%,transparent 50%),radial-gradient(circle at 80% 20%,rgba(139,92,246,.12) 0%,transparent 50%);animation:bgFloat 20s ease-in-out infinite;}
+        @keyframes bgFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(2%,3%)}}
+        .grid-overlay{position:absolute;inset:0;background-image:linear-gradient(rgba(99,102,241,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(99,102,241,.03) 1px,transparent 1px);background-size:50px 50px;}
+
+        /* HEADER */
+        .header{position:sticky;top:0;z-index:100;background:var(--bg-glass);backdrop-filter:blur(20px);border-bottom:1px solid var(--border-color);padding:14px 0;}
+        .header-inner{max-width:1600px;margin:0 auto;padding:0 28px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;}
+        .logo{display:flex;align-items:center;gap:14px;}
+        .logo-icon{width:46px;height:46px;background:var(--accent-gradient);border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;font-size:22px;animation:logoFloat 3s ease-in-out infinite;}
+        @keyframes logoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+        .logo-text h1{font-size:22px;font-weight:800;background:var(--accent-gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+        .logo-text p{font-size:11px;color:var(--text-muted);letter-spacing:2px;text-transform:uppercase;}
+        .hdr-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+        .conn-pill{display:flex;align-items:center;gap:8px;padding:8px 18px;background:var(--bg-tertiary);border-radius:var(--radius-full);border:1px solid var(--border-color);font-size:13px;font-weight:500;}
+        .conn-dot{width:9px;height:9px;border-radius:50%;background:var(--danger);flex-shrink:0;animation:dotPulse 2s ease-in-out infinite;}
+        .conn-dot.connected{background:var(--success);box-shadow:0 0 8px var(--success);}
+        .conn-dot.partial{background:var(--warning);box-shadow:0 0 8px var(--warning);}
+        @keyframes dotPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.3);opacity:.7}}
+        .icon-btn{width:42px;height:42px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--border-color);color:var(--text-primary);font-size:18px;cursor:pointer;transition:var(--transition);display:flex;align-items:center;justify-content:center;}
+        .icon-btn:hover{background:var(--accent-primary);border-color:var(--accent-primary);}
+
+        /* MAIN */
+        .main{max-width:1600px;margin:0 auto;padding:28px;}
+        @media(max-width:600px){.main{padding:16px;}.header-inner{padding:0 16px;}}
+
+        /* HERO */
+        .hero{text-align:center;padding:48px 0 32px;}
+        .hero-badge{display:inline-flex;align-items:center;gap:8px;padding:7px 18px;background:rgba(99,102,241,.1);border:1px solid rgba(99,102,241,.3);border-radius:var(--radius-full);font-size:12px;color:var(--accent-primary);margin-bottom:18px;}
+        .hero h1{font-size:clamp(32px,5vw,56px);font-weight:900;line-height:1.1;margin-bottom:16px;}
+        .hero h1 span{background:var(--accent-gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+        .hero p{font-size:16px;color:var(--text-secondary);max-width:540px;margin:0 auto 36px;}
+
+        /* MODES */
+        .mode-row{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin-bottom:36px;}
+        .mode-card{background:var(--bg-card);border:2px solid var(--border-color);border-radius:var(--radius-xl);padding:28px 36px;cursor:pointer;transition:var(--transition);text-align:center;min-width:180px;position:relative;}
+        .mode-card:hover{border-color:var(--accent-primary);transform:translateY(-4px);box-shadow:var(--glow-primary);}
+        .mode-card.active{border-color:var(--accent-primary);background:linear-gradient(135deg,rgba(99,102,241,.15),rgba(139,92,246,.1));}
+        .mode-card.active::after{content:'✓';position:absolute;top:10px;right:12px;width:22px;height:22px;background:var(--accent-primary);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;}
+        .mode-icon{font-size:40px;margin-bottom:10px;}
+        .mode-title{font-size:15px;font-weight:700;margin-bottom:4px;}
+        .mode-desc{font-size:12px;color:var(--text-muted);}
+
+        /* STATS */
+        .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-bottom:28px;}
+        @media(max-width:900px){.stats-row{grid-template-columns:repeat(2,1fr)}}
+        @media(max-width:500px){.stats-row{grid-template-columns:1fr}}
+        .stat-card{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-xl);padding:22px;position:relative;overflow:hidden;transition:var(--transition);}
+        .stat-card:hover{transform:translateY(-3px);box-shadow:0 12px 40px rgba(0,0,0,.25);}
+        .stat-card::before{content:'';position:absolute;top:0;right:0;width:80px;height:80px;background:var(--accent-gradient);opacity:.08;border-radius:50%;transform:translate(25%,-25%);}
+        .stat-icon{width:44px;height:44px;border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:12px;}
+        .stat-icon.p{background:rgba(99,102,241,.12);color:var(--accent-primary);}
+        .stat-icon.s{background:rgba(16,185,129,.12);color:var(--success);}
+        .stat-icon.w{background:rgba(245,158,11,.12);color:var(--warning);}
+        .stat-icon.d{background:rgba(239,68,68,.12);color:var(--danger);}
+        .stat-val{font-size:32px;font-weight:800;line-height:1;margin-bottom:4px;}
+        .stat-label{font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;}
+
+        /* CARD */
+        .card{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-xl);padding:24px;margin-bottom:24px;backdrop-filter:blur(8px);transition:var(--transition);}
+        .card:hover{border-color:rgba(99,102,241,.2);}
+        .card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--border-color);flex-wrap:wrap;gap:10px;}
+        .card-title{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;}
+        .card-title i{font-size:20px;color:var(--accent-primary);}
+
+        /* GRID */
+        .grid-12{display:grid;grid-template-columns:repeat(12,1fr);gap:24px;}
+        .c12{grid-column:span 12}.c8{grid-column:span 8}.c6{grid-column:span 6}.c4{grid-column:span 4}
+        @media(max-width:1100px){.c8,.c6,.c4{grid-column:span 12}}
+
+        /* FORMS */
+        .form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;}
+        .fg{display:flex;flex-direction:column;gap:7px;}
+        .fg label{font-size:12px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:1px;}
+        .fc{background:var(--bg-tertiary);border:2px solid var(--border-color);border-radius:var(--radius-md);padding:12px 14px;font-size:14px;color:var(--text-primary);font-family:inherit;outline:none;transition:var(--transition);}
+        .fc:focus{border-color:var(--accent-primary);box-shadow:var(--glow-primary);}
+
+        /* BUTTONS */
+        .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 24px;border:none;border-radius:var(--radius-md);font-size:14px;font-weight:600;cursor:pointer;transition:var(--transition);text-transform:uppercase;letter-spacing:.8px;position:relative;overflow:hidden;white-space:nowrap;}
+        .btn::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.15),transparent);transform:translateX(-100%);transition:.4s;}
+        .btn:hover::after{transform:translateX(100%);}
+        .btn-primary{background:var(--accent-gradient);color:#fff;}
+        .btn-primary:hover{transform:translateY(-2px);box-shadow:var(--glow-primary);}
+        .btn-success{background:linear-gradient(135deg,#10b981,#059669);color:#fff;}
+        .btn-success:hover{transform:translateY(-2px);box-shadow:var(--glow-success);}
+        .btn-danger{background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;}
+        .btn-danger:hover{transform:translateY(-2px);box-shadow:var(--glow-danger);}
+        .btn-warning{background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;}
+        .btn-warning:hover{transform:translateY(-2px);box-shadow:0 0 20px rgba(245,158,11,.4);}
+        .btn-outline{background:transparent;border:2px solid var(--accent-primary);color:var(--accent-primary);}
+        .btn-outline:hover{background:var(--accent-primary);color:#fff;}
+        .btn-sm{padding:8px 14px;font-size:12px;}
+        .btn:disabled{opacity:.45;cursor:not-allowed;transform:none!important;}
+        .btn-row{display:flex;gap:12px;flex-wrap:wrap;}
+
+        /* ECU CARDS */
+        .ecu-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:22px;}
+        @media(max-width:700px){.ecu-grid{grid-template-columns:1fr}}
+        .ecu-card{background:var(--bg-card);border:2px solid var(--border-color);border-radius:var(--radius-xl);padding:22px;transition:var(--transition);}
+        .ecu-card.online{border-color:var(--success);box-shadow:var(--glow-success);}
+        .ecu-card.ec-error{border-color:var(--danger);box-shadow:var(--glow-danger);}
+        .ecu-card.connecting{border-color:var(--warning);}
+        .ecu-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;}
+        .ecu-info h3{font-size:18px;font-weight:700;margin-bottom:3px;}
+        .ecu-info p{font-size:12px;color:var(--text-muted);}
+        .ecu-port{font-size:11px;color:var(--accent-primary);font-family:'JetBrains Mono',monospace;margin-top:4px;}
+        .ecu-badge{padding:5px 12px;border-radius:var(--radius-full);font-size:11px;font-weight:700;text-transform:uppercase;border:1px solid;}
+        .ecu-badge.online{background:rgba(16,185,129,.12);color:var(--success);border-color:var(--success);}
+        .ecu-badge.offline{background:rgba(239,68,68,.12);color:var(--danger);border-color:var(--danger);}
+        .ecu-badge.connecting{background:rgba(245,158,11,.12);color:var(--warning);border-color:var(--warning);}
+        .ecu-badge.ec-error{background:rgba(239,68,68,.12);color:var(--danger);border-color:var(--danger);}
+        .ecu-metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:12px;}
+        .ecu-metric{background:var(--bg-tertiary);border-radius:var(--radius-md);padding:12px;text-align:center;}
+        .em-val{font-size:22px;font-weight:700;color:var(--accent-primary);}
+        .em-lbl{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;}
+        .ecu-err-msg{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);border-radius:var(--radius-md);padding:10px 14px;margin-top:10px;font-size:12px;color:#fca5a5;display:none;}
+        .ecu-err-msg.show{display:block;}
+
+        /* LIVE DATA TICKER — NEW */
+        .live-ticker{background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:var(--radius-md);padding:10px 16px;margin-top:12px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--success);min-height:36px;overflow:hidden;display:none;}
+        .live-ticker.active{display:block;}
+        .live-ticker span{color:var(--text-muted);}
+
+        /* BANNERS */
+        .info-banner{display:flex;align-items:flex-start;gap:12px;padding:14px 18px;border-radius:var(--radius-lg);margin-bottom:18px;font-size:13px;}
+        .info-banner.info{background:linear-gradient(135deg,rgba(59,130,246,.1),rgba(99,102,241,.1));border:1px solid rgba(59,130,246,.3);}
+        .info-banner.info i{color:var(--info);font-size:22px;flex-shrink:0;margin-top:2px;}
+        .info-banner.danger{background:linear-gradient(135deg,rgba(239,68,68,.1),rgba(220,38,38,.1));border:1px solid rgba(239,68,68,.3);}
+        .info-banner.danger i{color:var(--danger);font-size:22px;flex-shrink:0;margin-top:2px;}
+        .info-banner.success{background:linear-gradient(135deg,rgba(16,185,129,.1),rgba(5,150,105,.1));border:1px solid rgba(16,185,129,.3);}
+        .info-banner.success i{color:var(--success);font-size:22px;flex-shrink:0;margin-top:2px;}
+        .ib-text strong{display:block;color:var(--text-primary);margin-bottom:3px;}
+        .ib-text p{color:var(--text-secondary);margin:0;line-height:1.5;}
+
+        /* TEST PANEL */
+        .test-panel{background:linear-gradient(135deg,rgba(99,102,241,.1),rgba(139,92,246,.08));border:2px solid rgba(99,102,241,.25);border-radius:var(--radius-xl);padding:28px;}
+        .test-info-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:22px;}
+        @media(max-width:700px){.test-info-grid{grid-template-columns:repeat(2,1fr)}}
+        .tinfo{text-align:center;padding:14px;background:var(--bg-secondary);border-radius:var(--radius-md);}
+        .tinfo-val{font-size:26px;font-weight:700;color:var(--accent-primary);margin-bottom:4px;}
+        .tinfo-lbl{font-size:11px;color:var(--text-muted);text-transform:uppercase;}
+        .progress-bar{height:7px;background:var(--bg-tertiary);border-radius:99px;overflow:hidden;margin:12px 0;}
+        .progress-fill{height:100%;background:var(--accent-gradient);border-radius:99px;transition:width .3s ease;position:relative;}
+        .progress-fill::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.25),transparent);animation:shine 2s infinite;}
+        @keyframes shine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+
+        /* MONITOR */
+        .monitor-wrap{background:#0d1117;border-radius:var(--radius-lg);border:1px solid var(--border-color);height:400px;overflow:hidden;display:flex;flex-direction:column;}
+        .monitor-bar{background:#161b22;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-color);flex-wrap:wrap;gap:8px;flex-shrink:0;}
+        .mon-tabs{display:flex;gap:8px;flex-wrap:wrap;}
+        .mon-tab{padding:5px 12px;background:transparent;border:1px solid var(--border-color);border-radius:var(--radius-full);color:var(--text-secondary);font-size:11px;cursor:pointer;transition:var(--transition);}
+        .mon-tab.active,.mon-tab:hover{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff;}
+        .mon-controls{display:flex;gap:8px;}
+        .mon-btn{width:30px;height:30px;border-radius:var(--radius-sm);background:var(--bg-tertiary);border:1px solid var(--border-color);color:var(--text-secondary);cursor:pointer;transition:var(--transition);display:flex;align-items:center;justify-content:center;font-size:14px;}
+        .mon-btn:hover{background:var(--accent-primary);border-color:var(--accent-primary);color:#fff;}
+        .monitor-body{flex:1;overflow-y:auto;padding:8px;font-family:'JetBrains Mono',monospace;font-size:12px;}
+        .log-line{display:flex;align-items:flex-start;padding:5px 10px;margin-bottom:2px;border-radius:5px;background:rgba(255,255,255,.02);border-left:3px solid transparent;gap:6px;flex-wrap:wrap;animation:logIn .15s ease;}
+        @keyframes logIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+        .log-line.tx{border-left-color:var(--success);}
+        .log-line.rx{border-left-color:var(--info);}
+        .log-line.error{border-left-color:var(--danger);background:rgba(239,68,68,.05);}
+        .log-line.system{border-left-color:var(--warning);}
+        .log-line.raw{border-left-color:var(--accent-secondary);}
+        .lt{color:var(--text-muted);min-width:75px;flex-shrink:0;font-size:11px;}
+        .ltype{padding:1px 6px;border-radius:4px;font-size:9px;font-weight:700;text-transform:uppercase;flex-shrink:0;}
+        .ltype.tx{background:rgba(16,185,129,.2);color:var(--success);}
+        .ltype.rx{background:rgba(59,130,246,.2);color:var(--info);}
+        .ltype.err{background:rgba(239,68,68,.2);color:var(--danger);}
+        .ltype.sys{background:rgba(245,158,11,.2);color:var(--warning);}
+        .ltype.raw{background:rgba(139,92,246,.2);color:var(--accent-secondary);}
+        .ltype.ack{background:rgba(99,102,241,.2);color:var(--accent-primary);}
+        .lmsg{color:var(--text-primary);flex:1;word-break:break-all;}
+
+        /* GAUGES */
+        .gauges-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:20px;}
+        .gauge-card{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-xl);padding:22px;text-align:center;transition:var(--transition);}
+        .gauge-card:hover{border-color:rgba(99,102,241,.3);transform:translateY(-2px);}
+        .gauge-wrap{position:relative;width:140px;height:140px;margin:0 auto 12px;}
+        .gauge-bg{fill:none;stroke:var(--bg-tertiary);stroke-width:10;}
+        .gauge-prog{fill:none;stroke-width:10;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset .5s cubic-bezier(.4,0,.2,1);}
+        .gauge-val{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:24px;font-weight:700;}
+        .gauge-label{font-size:13px;font-weight:600;margin-bottom:3px;}
+        .gauge-unit{font-size:11px;color:var(--text-muted);}
+
+        /* CHARTS */
+        .chart-card{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-xl);padding:22px;}
+        .chart-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;}
+        .chart-title{font-size:15px;font-weight:600;}
+        .chart-legend{display:flex;gap:14px;flex-wrap:wrap;}
+        .leg-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-secondary);}
+        .leg-dot{width:8px;height:8px;border-radius:50%;}
+
+        /* TABLE */
+        .tbl-wrap{overflow-x:auto;border-radius:var(--radius-lg);border:1px solid var(--border-color);}
+        .dtable{width:100%;border-collapse:collapse;}
+        .dtable thead{background:var(--bg-tertiary);position:sticky;top:0;z-index:2;}
+        .dtable th{padding:12px 14px;text-align:left;font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid var(--border-color);}
+        .dtable td{padding:10px 14px;border-bottom:1px solid var(--border-color);font-size:13px;}
+        .dtable tbody tr:hover{background:rgba(99,102,241,.04);}
+        .dtable code{background:var(--bg-tertiary);padding:3px 7px;border-radius:5px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent-primary);}
+        .badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:var(--radius-full);font-size:10px;font-weight:700;text-transform:uppercase;}
+        .bs{background:rgba(16,185,129,.12);color:var(--success);}
+        .bd{background:rgba(239,68,68,.12);color:var(--danger);}
+        .bw{background:rgba(245,158,11,.12);color:var(--warning);}
+        .bi{background:rgba(59,130,246,.12);color:var(--info);}
+
+        /* REPORT */
+        .report-card{background:linear-gradient(135deg,rgba(16,185,129,.1),rgba(5,150,105,.08));border:2px solid rgba(16,185,129,.25);}
+        .report-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:22px;}
+        @media(max-width:600px){.report-stats{grid-template-columns:1fr}}
+        .rs{background:var(--bg-secondary);border-radius:var(--radius-md);padding:18px;text-align:center;}
+        .rs-val{font-size:30px;font-weight:800;margin-bottom:4px;}
+        .rs-lbl{font-size:11px;color:var(--text-muted);text-transform:uppercase;}
+
+        /* NOTIFICATIONS */
+        .notif-container{position:fixed;top:90px;right:24px;z-index:1000;display:flex;flex-direction:column;gap:10px;max-width:380px;}
+        .notif{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-md);padding:14px 18px;display:flex;align-items:center;gap:12px;min-width:280px;box-shadow:0 8px 32px rgba(0,0,0,.4);animation:notifIn .3s cubic-bezier(.4,0,.2,1);}
+        @keyframes notifIn{from{opacity:0;transform:translateX(110%)}to{opacity:1;transform:translateX(0)}}
+        .notif.success{border-left:4px solid var(--success);}
+        .notif.error{border-left:4px solid var(--danger);}
+        .notif.warning{border-left:4px solid var(--warning);}
+        .notif.info{border-left:4px solid var(--info);}
+        .notif-icon{font-size:18px;flex-shrink:0;}
+        .notif.success .notif-icon{color:var(--success);}
+        .notif.error .notif-icon{color:var(--danger);}
+        .notif.warning .notif-icon{color:var(--warning);}
+        .notif.info .notif-icon{color:var(--info);}
+        .notif-body{flex:1;}
+        .notif-title{font-weight:700;font-size:13px;margin-bottom:2px;}
+        .notif-msg{font-size:12px;color:var(--text-secondary);}
+        .notif-x{background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:16px;padding:2px;transition:var(--transition);}
+        .notif-x:hover{color:var(--text-primary);}
+
+        /* SETTINGS MODAL */
+        .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(6px);z-index:500;display:none;align-items:center;justify-content:center;}
+        .modal-overlay.open{display:flex;}
+        .modal{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-xl);padding:28px;max-width:560px;width:92%;animation:modalIn .3s cubic-bezier(.4,0,.2,1);}
+        @keyframes modalIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+        .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;}
+        .modal-title{font-size:18px;font-weight:700;}
+        .modal-close{width:34px;height:34px;border-radius:50%;background:var(--bg-tertiary);border:none;color:var(--text-primary);cursor:pointer;transition:var(--transition);display:flex;align-items:center;justify-content:center;font-size:18px;}
+        .modal-close:hover{background:var(--danger);}
+        .settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;}
+        .setting-item label{display:block;font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:8px;}
+        .setting-item select,.setting-item input[type=number]{width:100%;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:var(--radius-md);padding:10px 12px;color:var(--text-primary);font-size:13px;outline:none;}
+        .setting-item select:focus,.setting-item input:focus{border-color:var(--accent-primary);}
+
+        /* FOOTER */
+        .footer{background:var(--bg-secondary);border-top:1px solid var(--border-color);padding:28px;text-align:center;margin-top:48px;}
+        .footer-logo{font-size:20px;font-weight:800;background:var(--accent-gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:8px;}
+        .footer-links{display:flex;justify-content:center;gap:28px;margin-top:16px;flex-wrap:wrap;}
+        .footer-links a{color:var(--text-secondary);text-decoration:none;font-size:13px;transition:var(--transition);}
+        .footer-links a:hover{color:var(--accent-primary);}
+
+        ::-webkit-scrollbar{width:6px;height:6px;}
+        ::-webkit-scrollbar-track{background:var(--bg-secondary);}
+        ::-webkit-scrollbar-thumb{background:var(--accent-primary);border-radius:3px;}
+    </style>
+</head>
+<body>
+
+<div class="bg-layer"><div class="grid-overlay"></div></div>
+
+<div class="loading-screen" id="loadingScreen">
+    <div class="loading-logo">SmartCAN Pro</div>
+    <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+    <div class="loading-text">INITIALIZING SYSTEM...</div>
+</div>
+
+<div class="notif-container" id="notifContainer"></div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="settingsModal">
+    <div class="modal">
+        <div class="modal-head">
+            <div class="modal-title">⚙️ Settings</div>
+            <button class="modal-close" id="closeSettings">✕</button>
+        </div>
+        <div class="settings-grid">
+            <div class="setting-item"><label>Simulation Speed (ms)</label><input type="number" id="simSpeed" value="600" min="100" max="3000" step="100"></div>
+            <div class="setting-item"><label>Total Messages</label><input type="number" id="simCount" value="100" min="10" max="1000" step="10"></div>
+            <div class="setting-item"><label>Max Log Entries</label><input type="number" id="maxLogs" value="500" min="50" max="2000" step="50"></div>
+            <div class="setting-item"><label>Error Rate (%)</label><input type="number" id="errorRate" value="5" min="0" max="50"></div>
+        </div>
+        <div class="btn-row" style="margin-top:20px;">
+            <button class="btn btn-success" id="saveSettings" style="flex:1"><i class="ri-save-line"></i> Save</button>
+            <button class="btn btn-danger" id="resetSettings" style="flex:1"><i class="ri-refresh-line"></i> Reset</button>
+        </div>
+    </div>
+</div>
+
+<!-- Header -->
+<header class="header">
+    <div class="header-inner">
+        <div class="logo">
+            <div class="logo-icon">🚗</div>
+            <div class="logo-text">
+                <h1>SmartCAN Pro</h1>
+                <p>Intelligent CAN Debugger</p>
+            </div>
+        </div>
+        <div class="hdr-right">
+            <div class="conn-pill">
+                <span class="conn-dot" id="connDot"></span>
+                <span id="connText">Disconnected</span>
+            </div>
+            <button class="icon-btn" id="themeBtn" title="Toggle Theme"><i class="ri-moon-fill" id="themeIco"></i></button>
+            <button class="icon-btn" id="settingsBtn" title="Settings"><i class="ri-settings-3-line"></i></button>
+        </div>
+    </div>
+</header>
+
+<main class="main">
+    <!-- Hero -->
+    <section class="hero">
+        <div class="hero-badge"><i class="ri-cpu-line"></i> Advanced CAN Bus Debugging Platform</div>
+        <h1>Real-Time <span>CAN Bus</span><br>Debugging Suite</h1>
+        <p>Professional hardware Arduino integration with live simulation, real-time monitoring, and automated PDF/CSV reporting.</p>
+    </section>
+
+    <!-- Mode Selector -->
+    <section class="mode-row">
+        <div class="mode-card active" data-mode="simulation"><div class="mode-icon">🎮</div><div class="mode-title">Simulation</div><div class="mode-desc">Virtual ECU testing</div></div>
+        <div class="mode-card" data-mode="hardware"><div class="mode-icon">🔌</div><div class="mode-title">Hardware</div><div class="mode-desc">Real Arduino ECUs</div></div>
+        <div class="mode-card" data-mode="vehicle"><div class="mode-icon">🚙</div><div class="mode-title">Vehicle OBD</div><div class="mode-desc">OBD-II connection</div></div>
+    </section>
+
+    <!-- Stats -->
+    <section class="stats-row">
+        <div class="stat-card"><div class="stat-icon p"><i class="ri-send-plane-fill"></i></div><div class="stat-val" id="sTx">0</div><div class="stat-label">Transmitted</div></div>
+        <div class="stat-card"><div class="stat-icon s"><i class="ri-download-2-fill"></i></div><div class="stat-val" id="sRx">0</div><div class="stat-label">Received</div></div>
+        <div class="stat-card"><div class="stat-icon w"><i class="ri-checkbox-circle-fill"></i></div><div class="stat-val" id="sOk">0</div><div class="stat-label">Successful</div></div>
+        <div class="stat-card"><div class="stat-icon d"><i class="ri-error-warning-fill"></i></div><div class="stat-val" id="sErr">0</div><div class="stat-label">Errors</div></div>
+    </section>
+
+    <div class="grid-12">
+        <!-- Connection Card -->
+        <div class="c12">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><i class="ri-plug-fill"></i> Connection Settings</div>
+                    <span class="badge bi" id="modeBadge">Simulation Mode</span>
+                </div>
+
+                <div class="info-banner danger" id="serialWarnBanner" style="display:none;">
+                    <i class="ri-error-warning-fill"></i>
+                    <div class="ib-text"><strong>Web Serial API Not Supported</strong><p>Hardware mode requires Google Chrome 89+ or Edge 89+ on desktop. Safari and Firefox do not support Web Serial API.</p></div>
+                </div>
+
+                <div class="info-banner info" id="hwInfoBanner" style="display:none;">
+                    <i class="ri-usb-fill"></i>
+                    <div class="ib-text"><strong>Hardware Mode — Arduino Setup</strong><p>Upload the SmartCAN sketch to both Arduinos. Connect via USB, then click "Select Port" for each ECU. The browser will show available COM/tty ports.</p></div>
+                </div>
+
+                <!-- SIM PANEL -->
+                <div id="simPanel">
+                    <div class="form-row">
+                        <div class="fg"><label>Baud Rate</label>
+                            <select class="fc" id="simBaud">
+                                <option value="500000">500 Kbps (CAN High-Speed)</option>
+                                <option value="250000">250 Kbps</option>
+                                <option value="115200" selected>115200 (Debug)</option>
+                                <option value="9600">9600</option>
+                            </select>
+                        </div>
+                        <div class="fg"><label>Protocol</label>
+                            <select class="fc" id="simProto">
+                                <option>CAN 2.0A (11-bit)</option>
+                                <option>CAN 2.0B (29-bit)</option>
+                                <option>CAN FD</option>
+                            </select>
+                        </div>
+                        <div class="fg" style="align-self:flex-end;">
+                            <label>&nbsp;</label>
+                            <div class="btn-row">
+                                <button class="btn btn-primary" id="simConnBtn"><i class="ri-link"></i> Connect</button>
+                                <button class="btn btn-danger" id="simDisBtn" disabled><i class="ri-link-unlink"></i> Disconnect</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- HW PANEL -->
+                <div id="hwPanel" style="display:none;">
+                    <div class="form-row" style="margin-bottom:18px;">
+                        <div class="fg"><label>Baud Rate</label>
+                            <select class="fc" id="hwBaud">
+                                <option value="500000">500 Kbps</option>
+                                <option value="250000">250 Kbps</option>
+                                <option value="115200" selected>115200</option>
+                                <option value="9600">9600</option>
+                            </select>
+                        </div>
+                        <div class="fg"><label>Data Bits</label>
+                            <select class="fc" id="hwData"><option value="8" selected>8</option><option value="7">7</option></select>
+                        </div>
+                        <div class="fg"><label>Stop Bits</label>
+                            <select class="fc" id="hwStop"><option value="1" selected>1</option><option value="2">2</option></select>
+                        </div>
+                        <div class="fg"><label>Parity</label>
+                            <select class="fc" id="hwParity"><option value="none" selected>None</option><option value="even">Even</option><option value="odd">Odd</option></select>
+                        </div>
+                    </div>
+                    <div class="ecu-grid" style="margin-bottom:16px;">
+                        <div style="display:flex;flex-direction:column;gap:10px;">
+                            <div style="font-size:13px;font-weight:600;color:var(--text-secondary);">ECU 1 — Sender Arduino</div>
+                            <div class="btn-row">
+                                <button class="btn btn-warning btn-sm" id="ecu1ConnBtn"><i class="ri-usb-fill"></i> Select Port</button>
+                                <button class="btn btn-danger btn-sm" id="ecu1DisBtn" disabled><i class="ri-close-line"></i> Disconnect</button>
+                            </div>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:10px;">
+                            <div style="font-size:13px;font-weight:600;color:var(--text-secondary);">ECU 2 — Receiver Arduino</div>
+                            <div class="btn-row">
+                                <button class="btn btn-warning btn-sm" id="ecu2ConnBtn"><i class="ri-usb-fill"></i> Select Port</button>
+                                <button class="btn btn-danger btn-sm" id="ecu2DisBtn" disabled><i class="ri-close-line"></i> Disconnect</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-danger" id="hwDisAllBtn" disabled style="width:100%;"><i class="ri-link-unlink"></i> Disconnect All Hardware</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ECU Status Cards -->
+        <div class="c12">
+            <div class="ecu-grid">
+                <div class="ecu-card" id="ecu1Card">
+                    <div class="ecu-head">
+                        <div class="ecu-info">
+                            <h3>🔧 ECU 1 — Sender</h3>
+                            <p>Engine Control Module</p>
+                            <div class="ecu-port" id="ecu1PortLbl">No port assigned</div>
+                        </div>
+                        <span class="ecu-badge offline" id="ecu1Badge">Offline</span>
+                    </div>
+                    <div class="ecu-metrics">
+                        <div class="ecu-metric"><div class="em-val" id="e1tx">0</div><div class="em-lbl">TX Msgs</div></div>
+                        <div class="ecu-metric"><div class="em-val" id="e1ack">0</div><div class="em-lbl">ACK</div></div>
+                        <div class="ecu-metric"><div class="em-val" id="e1err">0</div><div class="em-lbl">Errors</div></div>
+                        <div class="ecu-metric"><div class="em-val" id="e1rate">0</div><div class="em-lbl">msg/s</div></div>
+                    </div>
+                    <!-- Live data ticker -->
+                    <div class="live-ticker" id="e1ticker"><span>Last:</span> —</div>
+                    <div class="ecu-err-msg" id="ecu1ErrMsg"></div>
+                </div>
+                <div class="ecu-card" id="ecu2Card">
+                    <div class="ecu-head">
+                        <div class="ecu-info">
+                            <h3>📡 ECU 2 — Receiver</h3>
+                            <p>Body Control Module</p>
+                            <div class="ecu-port" id="ecu2PortLbl">No port assigned</div>
+                        </div>
+                        <span class="ecu-badge offline" id="ecu2Badge">Offline</span>
+                    </div>
+                    <div class="ecu-metrics">
+                        <div class="ecu-metric"><div class="em-val" id="e2rx">0</div><div class="em-lbl">RX Msgs</div></div>
+                        <div class="ecu-metric"><div class="em-val" id="e2valid">0</div><div class="em-lbl">Valid</div></div>
+                        <div class="ecu-metric"><div class="em-val" id="e2inv">0</div><div class="em-lbl">Invalid</div></div>
+                        <div class="ecu-metric"><div class="em-val" id="e2lat">0</div><div class="em-lbl">ms lat</div></div>
+                    </div>
+                    <div class="live-ticker" id="e2ticker"><span>Last:</span> —</div>
+                    <div class="ecu-err-msg" id="ecu2ErrMsg"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Test Panel -->
+        <div class="c12">
+            <div class="test-panel">
+                <div class="card-header" style="border-color:rgba(99,102,241,.2);">
+                    <div class="card-title"><i class="ri-flask-fill"></i> Test Execution</div>
+                    <span class="badge bw" id="testBadge">Ready</span>
+                </div>
+                <div class="test-info-grid">
+                    <div class="tinfo"><div class="tinfo-val" id="tDur">0:00</div><div class="tinfo-lbl">Duration</div></div>
+                    <div class="tinfo"><div class="tinfo-val" id="tProg">0%</div><div class="tinfo-lbl">Progress</div></div>
+                    <div class="tinfo"><div class="tinfo-val" id="tMsgs">0</div><div class="tinfo-lbl">Messages</div></div>
+                    <div class="tinfo"><div class="tinfo-val" id="tRate">0%</div><div class="tinfo-lbl">Success</div></div>
+                </div>
+                <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+                <div class="btn-row" style="margin-top:18px;">
+                    <button class="btn btn-success" id="startInBtn"><i class="ri-play-fill"></i> In-Process Test</button>
+                    <button class="btn btn-success" id="startFinalBtn"><i class="ri-play-circle-fill"></i> Final Test</button>
+                    <button class="btn btn-danger" id="stopBtn" disabled><i class="ri-stop-fill"></i> Stop</button>
+                    <button class="btn btn-outline" id="resetBtn"><i class="ri-refresh-line"></i> Reset</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Live Vehicle Gauges -->
+        <div class="c12">
+            <div class="card">
+                <div class="card-header"><div class="card-title"><i class="ri-dashboard-3-fill"></i> Live Vehicle Data</div></div>
+                <div class="gauges-grid">
+                    <div class="gauge-card">
+                        <div class="gauge-wrap">
+                            <svg viewBox="0 0 120 120" width="140" height="140"><circle class="gauge-bg" cx="60" cy="60" r="50"/><circle class="gauge-prog" id="gRpm" cx="60" cy="60" r="50" stroke="url(#g1)" stroke-dasharray="314" stroke-dashoffset="314"/><defs><linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:#10b981"/><stop offset="100%" style="stop-color:#6366f1"/></linearGradient></defs></svg>
+                            <div class="gauge-val" id="vRpm">0</div>
+                        </div>
+                        <div class="gauge-label">Engine RPM</div><div class="gauge-unit">×1000 rpm</div>
+                    </div>
+                    <div class="gauge-card">
+                        <div class="gauge-wrap">
+                            <svg viewBox="0 0 120 120" width="140" height="140"><circle class="gauge-bg" cx="60" cy="60" r="50"/><circle class="gauge-prog" id="gSpd" cx="60" cy="60" r="50" stroke="url(#g2)" stroke-dasharray="314" stroke-dashoffset="314"/><defs><linearGradient id="g2" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:#3b82f6"/><stop offset="100%" style="stop-color:#8b5cf6"/></linearGradient></defs></svg>
+                            <div class="gauge-val" id="vSpd">0</div>
+                        </div>
+                        <div class="gauge-label">Speed</div><div class="gauge-unit">km/h</div>
+                    </div>
+                    <div class="gauge-card">
+                        <div class="gauge-wrap">
+                            <svg viewBox="0 0 120 120" width="140" height="140"><circle class="gauge-bg" cx="60" cy="60" r="50"/><circle class="gauge-prog" id="gTmp" cx="60" cy="60" r="50" stroke="url(#g3)" stroke-dasharray="314" stroke-dashoffset="314"/><defs><linearGradient id="g3" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:#f59e0b"/><stop offset="100%" style="stop-color:#ef4444"/></linearGradient></defs></svg>
+                            <div class="gauge-val" id="vTmp">0</div>
+                        </div>
+                        <div class="gauge-label">Engine Temp</div><div class="gauge-unit">°C</div>
+                    </div>
+                    <div class="gauge-card">
+                        <div class="gauge-wrap">
+                            <svg viewBox="0 0 120 120" width="140" height="140"><circle class="gauge-bg" cx="60" cy="60" r="50"/><circle class="gauge-prog" id="gFuel" cx="60" cy="60" r="50" stroke="url(#g4)" stroke-dasharray="314" stroke-dashoffset="314"/><defs><linearGradient id="g4" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:#ec4899"/><stop offset="100%" style="stop-color:#a855f7"/></linearGradient></defs></svg>
+                            <div class="gauge-val" id="vFuel">0</div>
+                        </div>
+                        <div class="gauge-label">Fuel Level</div><div class="gauge-unit">%</div>
+                    </div>
+                    <div class="gauge-card">
+                        <div class="gauge-wrap">
+                            <svg viewBox="0 0 120 120" width="140" height="140"><circle class="gauge-bg" cx="60" cy="60" r="50"/><circle class="gauge-prog" id="gThr" cx="60" cy="60" r="50" stroke="url(#g5)" stroke-dasharray="314" stroke-dashoffset="314"/><defs><linearGradient id="g5" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:#14b8a6"/><stop offset="100%" style="stop-color:#22c55e"/></linearGradient></defs></svg>
+                            <div class="gauge-val" id="vThr">0</div>
+                        </div>
+                        <div class="gauge-label">Throttle</div><div class="gauge-unit">%</div>
+                    </div>
+                    <div class="gauge-card">
+                        <div class="gauge-wrap">
+                            <svg viewBox="0 0 120 120" width="140" height="140"><circle class="gauge-bg" cx="60" cy="60" r="50"/><circle class="gauge-prog" id="gVolt" cx="60" cy="60" r="50" stroke="url(#g6)" stroke-dasharray="314" stroke-dashoffset="314"/><defs><linearGradient id="g6" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:#06b6d4"/><stop offset="100%" style="stop-color:#3b82f6"/></linearGradient></defs></svg>
+                            <div class="gauge-val" id="vVolt">0.0</div>
+                        </div>
+                        <div class="gauge-label">Battery</div><div class="gauge-unit">Volts</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Monitor -->
+        <div class="c8">
+            <div class="card" style="padding:0;overflow:hidden;">
+                <div class="card-header" style="padding:18px 22px 14px;margin-bottom:0;">
+                    <div class="card-title"><i class="ri-terminal-box-fill"></i> Live CAN Monitor</div>
+                </div>
+                <div class="monitor-wrap" style="border-radius:0;border:none;">
+                    <div class="monitor-bar">
+                        <div class="mon-tabs">
+                            <button class="mon-tab active" data-filter="all">All</button>
+                            <button class="mon-tab" data-filter="tx">TX</button>
+                            <button class="mon-tab" data-filter="rx">RX</button>
+                            <button class="mon-tab" data-filter="error">Errors</button>
+                            <button class="mon-tab" data-filter="system">System</button>
+                        </div>
+                        <div class="mon-controls">
+                            <button class="mon-btn" id="pauseBtn" title="Pause/Resume"><i class="ri-pause-fill"></i></button>
+                            <button class="mon-btn" id="clearMonBtn" title="Clear"><i class="ri-deletebin-line"></i></button>
+                            <button class="mon-btn" id="exportLogBtn" title="Export Logs"><i class="ri-download-line"></i></button>
+                        </div>
+                    </div>
+                    <div class="monitor-body" id="monitorBody">
+                        <div class="log-line system" data-type="system">
+                            <span class="lt">00:00:00</span>
+                            <span class="ltype sys">SYS</span>
+                            <span class="lmsg">SmartCAN Pro ready — select a mode and connect.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Success Chart -->
+        <div class="c4">
+            <div class="chart-card" style="height:100%;">
+                <div class="chart-head"><div class="chart-title">✅ Success Rate</div></div>
+                <div style="height:240px;"><canvas id="chartSuccess"></canvas></div>
+            </div>
+        </div>
+
+        <!-- Flow Chart -->
+        <div class="c12">
+            <div class="chart-card">
+                <div class="chart-head">
+                    <div class="chart-title">📈 Message Flow (Live)</div>
+                    <div class="chart-legend">
+                        <div class="leg-item"><div class="leg-dot" style="background:#10b981"></div>TX</div>
+                        <div class="leg-item"><div class="leg-dot" style="background:#3b82f6"></div>RX</div>
+                        <div class="leg-item"><div class="leg-dot" style="background:#ef4444"></div>Errors</div>
+                    </div>
+                </div>
+                <div style="height:260px;"><canvas id="chartFlow"></canvas></div>
+            </div>
+        </div>
+
+        <!-- Data Table -->
+        <div class="c12">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title"><i class="ri-table-fill"></i> Test Data Log</div>
+                    <div class="btn-row">
+                        <button class="btn btn-outline btn-sm" id="exportCsvBtn"><i class="ri-file-excel-line"></i> Export CSV</button>
+                        <button class="btn btn-outline btn-sm" id="exportPdfBtn"><i class="ri-file-pdf-fill"></i> Export PDF</button>
+                    </div>
+                </div>
+                <div class="tbl-wrap" style="max-height:380px;overflow-y:auto;">
+                    <table class="dtable">
+                        <thead><tr><th>#</th><th>Time</th><th>Dir</th><th>CAN ID</th><th>Parameter</th><th>Value</th><th>Phase</th><th>Status</th></tr></thead>
+                        <tbody id="dataBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Report -->
+        <div class="c12">
+            <div class="card report-card">
+                <div class="card-header"><div class="card-title"><i class="ri-file-pdf-fill"></i> Report Generator</div></div>
+                <div class="report-stats">
+                    <div class="rs"><div class="rs-val" style="color:var(--info)" id="rTotal">0</div><div class="rs-lbl">Total Messages</div></div>
+                    <div class="rs"><div class="rs-val" style="color:var(--success)" id="rSuccessRate">0%</div><div class="rs-lbl">Success Rate</div></div>
+                    <div class="rs"><div class="rs-val" style="color:var(--warning)" id="rDur">0:00</div><div class="rs-lbl">Duration</div></div>
+                </div>
+                <div class="btn-row">
+                    <button class="btn btn-primary" id="genPdfBtn" style="flex:2"><i class="ri-file-pdf-fill"></i> Generate PDF Report</button>
+                    <button class="btn btn-outline" id="genCsvBtn"><i class="ri-file-excel-line"></i> Export CSV</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer class="footer">
+    <div class="footer-logo">SmartCAN Pro</div>
+    <p style="color:var(--text-muted);font-size:13px;">Professional CAN Bus Debugging Platform — v3.0</p>
+    <div class="footer-links"><a href="#">Documentation</a><a href="#">Arduino Sketches</a><a href="#">API Reference</a><a href="#">Support</a></div>
+</footer>
+
+<script>
+'use strict';
+// ════════════════════════════════════════════════════════════════
+//  SmartCAN Pro v3 — All bugs fixed
+//  FIX 1: Simulation readings now visible (interval + DOM update)
+//  FIX 2: Hardware readings shown in monitor + gauges + table
+//  FIX 3: Port disconnect properly detected and UI updated
+// ════════════════════════════════════════════════════════════════
+
+class SmartCANPro {
+    constructor() {
+        // ── Core state ──────────────────────────────────────────
+        this.mode = 'simulation';
+        this.connected = false;
+        this.testRunning = false;
+        this.testPhase = 'idle';
+        this.testStart = null;
+        this.monPaused = false;
+        this.activeFilter = 'all';
+
+        // ── Counters ────────────────────────────────────────────
+        this.stats = { tx:0, rx:0, ok:0, err:0 };
+        this.testData = [];
+
+        // ── Chart data ──────────────────────────────────────────
+        this.cLabels=[]; this.cTx=[]; this.cRx=[]; this.cErr=[];
+
+        // ── Settings ────────────────────────────────────────────
+        this.cfg = { simSpeed:600, simCount:100, maxLogs:500, errorRate:5 };
+        this._loadCfg();
+
+        // ── Hardware ports ──────────────────────────────────────
+        this.serialOk = 'serial' in navigator;
+        this.port1 = null;  // ECU-1 SerialPort object
+        this.port2 = null;  // ECU-2 SerialPort object
+        this.reader1 = null;
+        this.reader2 = null;
+        this.looping1 = false;  // read-loop flag
+        this.looping2 = false;
+        this.buf1 = '';
+        this.buf2 = '';
+        this.ecu1Live = false;  // TRUE only while port is open & readable
+        this.ecu2Live = false;
+
+        // ── Timers ──────────────────────────────────────────────
+        this._simTimer = null;
+        this._durTimer = null;
+
+        // ── Charts ──────────────────────────────────────────────
+        this.chartOk = null;
+        this.chartFlow = null;
+
+        this._init();
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  INIT
+    // ─────────────────────────────────────────────────────────────
+    _init() {
+        this._initCharts();
+        this._bindUI();
+        // Hardware serial disconnect event (USB unplug detection)
+        if (this.serialOk) {
+            navigator.serial.addEventListener('disconnect', e => this._onUsbUnplug(e));
+            navigator.serial.addEventListener('connect',    e => this._onUsbPlug(e));
+        }
+        setTimeout(() => document.getElementById('loadingScreen').classList.add('hidden'), 1500);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  CFG
+    // ─────────────────────────────────────────────────────────────
+    _loadCfg() {
+        try { const s=localStorage.getItem('scp_cfg'); if(s) Object.assign(this.cfg,JSON.parse(s)); } catch(e){}
+    }
+    _saveCfg() {
+        this.cfg.simSpeed  = Math.max(100, parseInt(document.getElementById('simSpeed').value)||600);
+        this.cfg.simCount  = Math.max(10,  parseInt(document.getElementById('simCount').value)||100);
+        this.cfg.maxLogs   = Math.max(50,  parseInt(document.getElementById('maxLogs').value)||500);
+        this.cfg.errorRate = Math.min(100, parseInt(document.getElementById('errorRate').value)||5);
+        localStorage.setItem('scp_cfg', JSON.stringify(this.cfg));
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  UI BINDINGS
+    // ─────────────────────────────────────────────────────────────
+    _bindUI() {
+        // theme
+        document.getElementById('themeBtn').addEventListener('click', () => this._toggleTheme());
+
+        // settings modal
+        const modal = document.getElementById('settingsModal');
+        document.getElementById('settingsBtn').addEventListener('click', () => modal.classList.add('open'));
+        document.getElementById('closeSettings').addEventListener('click', () => modal.classList.remove('open'));
+        modal.addEventListener('click', e => { if(e.target===modal) modal.classList.remove('open'); });
+        document.getElementById('saveSettings').addEventListener('click', () => {
+            this._saveCfg(); modal.classList.remove('open');
+            this.notify('success','Saved','Settings applied.');
+        });
+        document.getElementById('resetSettings').addEventListener('click', () => {
+            this.cfg={simSpeed:600,simCount:100,maxLogs:500,errorRate:5};
+            localStorage.removeItem('scp_cfg');
+            document.getElementById('simSpeed').value=600;
+            document.getElementById('simCount').value=100;
+            document.getElementById('maxLogs').value=500;
+            document.getElementById('errorRate').value=5;
+            this.notify('info','Reset','Defaults restored.');
+        });
+
+        // mode cards
+        document.querySelectorAll('.mode-card').forEach(c =>
+            c.addEventListener('click', () => this._switchMode(c.dataset.mode)));
+
+        // sim
+        document.getElementById('simConnBtn').addEventListener('click', () => this._simConnect());
+        document.getElementById('simDisBtn').addEventListener('click',  () => this._simDisconnect());
+
+        // hw
+        document.getElementById('ecu1ConnBtn').addEventListener('click', () => this._hwConnect(1));
+        document.getElementById('ecu2ConnBtn').addEventListener('click', () => this._hwConnect(2));
+        document.getElementById('ecu1DisBtn').addEventListener('click',  () => this._hwDisconnect(1));
+        document.getElementById('ecu2DisBtn').addEventListener('click',  () => this._hwDisconnect(2));
+        document.getElementById('hwDisAllBtn').addEventListener('click', () => this._hwDisAll());
+
+        // test
+        document.getElementById('startInBtn').addEventListener('click',    () => this._startTest('IN-PROCESS'));
+        document.getElementById('startFinalBtn').addEventListener('click', () => this._startTest('FINAL'));
+        document.getElementById('stopBtn').addEventListener('click',       () => this._stopTest());
+        document.getElementById('resetBtn').addEventListener('click',      () => this._resetAll());
+
+        // monitor
+        document.getElementById('pauseBtn').addEventListener('click',    () => this._togglePause());
+        document.getElementById('clearMonBtn').addEventListener('click', () => this._clearMon());
+        document.getElementById('exportLogBtn').addEventListener('click',() => this._exportLogs());
+        document.querySelectorAll('.mon-tab').forEach(t =>
+            t.addEventListener('click', () => this._setFilter(t)));
+
+        // export
+        document.getElementById('exportCsvBtn').addEventListener('click', () => this._exportCSV());
+        document.getElementById('exportPdfBtn').addEventListener('click', () => this._exportPDF());
+        document.getElementById('genCsvBtn').addEventListener('click',    () => this._exportCSV());
+        document.getElementById('genPdfBtn').addEventListener('click',    () => this._exportPDF());
+    }
+
+    _toggleTheme() {
+        const h=document.documentElement, i=document.getElementById('themeIco');
+        if(h.dataset.theme==='dark'){ h.dataset.theme='light'; i.className='ri-sun-fill'; }
+        else{ h.dataset.theme='dark'; i.className='ri-moon-fill'; }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  MODE SWITCH
+    // ─────────────────────────────────────────────────────────────
+    _switchMode(m) {
+        if (this.connected) { this.notify('warning','Connected','Disconnect before switching modes.'); return; }
+        this.mode = m;
+        document.querySelectorAll('.mode-card').forEach(c => c.classList.toggle('active', c.dataset.mode===m));
+        const labels = { simulation:'Simulation Mode', hardware:'Hardware Mode', vehicle:'Vehicle Mode' };
+        document.getElementById('modeBadge').textContent = labels[m];
+
+        const isHW = m !== 'simulation';
+        document.getElementById('simPanel').style.display  = isHW ? 'none' : 'block';
+        document.getElementById('hwPanel').style.display   = isHW ? 'block' : 'none';
+        document.getElementById('hwInfoBanner').style.display       = isHW ? 'flex' : 'none';
+        document.getElementById('serialWarnBanner').style.display   = (isHW && !this.serialOk) ? 'flex' : 'none';
+
+        this.notify('info','Mode',labels[m]+' selected.');
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  SIMULATION CONNECT
+    // ─────────────────────────────────────────────────────────────
+    _simConnect() {
+        this.connected = true;
+        this.ecu1Live  = true;
+        this.ecu2Live  = true;
+        this._setECUOnline(1,'Virtual Port 1');
+        this._setECUOnline(2,'Virtual Port 2');
+        this._updateConnPill();
+        document.getElementById('simConnBtn').disabled = true;
+        document.getElementById('simDisBtn').disabled  = false;
+        this._log('system','SYS','Simulation connected — Virtual ECUs online.');
+        this.notify('success','Connected','Simulation mode active.');
+    }
+
+    _simDisconnect() {
+        if (this.testRunning) this._stopTest();
+        this.connected = false;
+        this.ecu1Live  = false;
+        this.ecu2Live  = false;
+        this._setECUOffline(1);
+        this._setECUOffline(2);
+        this._updateConnPill();
+        document.getElementById('simConnBtn').disabled = false;
+        document.getElementById('simDisBtn').disabled  = true;
+        this._log('system','SYS','Simulation disconnected.');
+        this.notify('info','Disconnected','Simulation closed.');
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  HARDWARE CONNECT — FIX 3 (disconnect detection)
+    // ─────────────────────────────────────────────────────────────
+    async _hwConnect(n) {
+        if (!this.serialOk) {
+            this.notify('error','Not Supported','Chrome 89+ or Edge 89+ required.'); return;
+        }
+        if (n===1 && this.ecu1Live) { this.notify('warning','ECU 1','Already connected.'); return; }
+        if (n===2 && this.ecu2Live) { this.notify('warning','ECU 2','Already connected.'); return; }
+
+        const connBtn = document.getElementById(`ecu${n}ConnBtn`);
+        const disBtn  = document.getElementById(`ecu${n}DisBtn`);
+
+        this._setECUConnecting(n);
+        connBtn.disabled = true;
+        connBtn.innerHTML = '<i class="ri-loader-4-line"></i> Selecting…';
+
+        try {
+            // ── Request port — NO FILTERS so all USB chips work ──
+            const port = await navigator.serial.requestPort();
+
+            // Guard: same port already used
+            if (n===1 && this.port2===port) throw new Error('Already assigned to ECU 2.');
+            if (n===2 && this.port1===port) throw new Error('Already assigned to ECU 1.');
+
+            const baud     = parseInt(document.getElementById('hwBaud').value);
+            const dataBits = parseInt(document.getElementById('hwData').value);
+            const stopBits = parseInt(document.getElementById('hwStop').value);
+            const parity   = document.getElementById('hwParity').value;
+
+            connBtn.innerHTML = '<i class="ri-loader-4-line"></i> Opening…';
+            await port.open({ baudRate:baud, dataBits, stopBits, parity, flowControl:'none', bufferSize:8192 });
+
+            const info  = port.getInfo();
+            const label = this._portLabel(info) + ` @ ${baud}`;
+
+            if (n===1) {
+                this.port1 = port; this.ecu1Live = true; this.buf1 = '';
+                this._setECUOnline(1, label);
+                connBtn.innerHTML = '<i class="ri-check-line"></i> Connected';
+                disBtn.disabled = false;
+                this._log('system','SYS',`ECU 1 online: ${label}`);
+                this._startReadLoop(1);  // <-- start reading
+            } else {
+                this.port2 = port; this.ecu2Live = true; this.buf2 = '';
+                this._setECUOnline(2, label);
+                connBtn.innerHTML = '<i class="ri-check-line"></i> Connected';
+                disBtn.disabled = false;
+                this._log('system','SYS',`ECU 2 online: ${label}`);
+                this._startReadLoop(2);  // <-- start reading
+            }
+
+            document.getElementById('hwDisAllBtn').disabled = false;
+            this.connected = (this.ecu1Live && this.ecu2Live);
+            this._updateConnPill();
+
+            const msg = (this.ecu1Live && this.ecu2Live)
+                ? 'Both ECUs online — ready for testing!'
+                : `ECU ${n} connected. Connect ECU ${n===1?2:1} too.`;
+            this.notify('success',`ECU ${n} Connected`, msg);
+
+        } catch (err) {
+            connBtn.disabled = false;
+            connBtn.innerHTML = '<i class="ri-usb-fill"></i> Select Port';
+            this._setECUOffline(n);
+
+            let title = 'Connection Error', msg = err.message;
+            if (err.name==='NotFoundError'||msg.includes('No port')) {
+                title='No Device Selected';
+                msg='No port chosen. Plug in your Arduino and retry.';
+            } else if (err.name==='InvalidStateError') {
+                title='Port Busy'; msg='Close Arduino IDE or other serial monitors first.';
+            } else if (err.name==='NetworkError') {
+                title='Open Failed'; msg='Cannot open port — may be in use by another app.';
+            } else if (err.name==='SecurityError') {
+                title='Permission Denied'; msg='Use HTTPS or localhost.';
+            }
+            this._setECUError(n, msg);
+            this.notify('error', title, msg);
+            this._log('error','ERR',`ECU ${n} — ${title}: ${msg}`);
+        }
+    }
+
+    // ── USB physical unplug — FIX 3 ──────────────────────────────
+    _onUsbUnplug(event) {
+        const port = event.target;
+        if (this.port1 === port) {
+            this._log('error','ERR','ECU 1 USB cable disconnected!');
+            this.notify('error','ECU 1 Unplugged','Arduino removed. Please reconnect.');
+            this._forceCloseECU(1);
+        }
+        if (this.port2 === port) {
+            this._log('error','ERR','ECU 2 USB cable disconnected!');
+            this.notify('error','ECU 2 Unplugged','Arduino removed. Please reconnect.');
+            this._forceCloseECU(2);
+        }
+    }
+
+    _onUsbPlug(event) {
+        this._log('system','SYS','New USB device detected — click Select Port to connect.');
+        this.notify('info','Device Detected','New USB device plugged in.');
+    }
+
+    // ── Force-close a dead ECU (called by unplug or read error) ──
+    _forceCloseECU(n) {
+        if (n===1) {
+            this.looping1 = false; // stop read loop flag
+            this.ecu1Live = false;
+            // Try to cancel reader (may already be dead)
+            if (this.reader1) { try { this.reader1.cancel(); } catch(e){} this.reader1=null; }
+            this.port1 = null; this.buf1 = '';
+        } else {
+            this.looping2 = false;
+            this.ecu2Live = false;
+            if (this.reader2) { try { this.reader2.cancel(); } catch(e){} this.reader2=null; }
+            this.port2 = null; this.buf2 = '';
+        }
+        this._setECUOffline(n);
+        const connBtn = document.getElementById(`ecu${n}ConnBtn`);
+        const disBtn  = document.getElementById(`ecu${n}DisBtn`);
+        connBtn.disabled = false;
+        connBtn.innerHTML = '<i class="ri-usb-fill"></i> Select Port';
+        disBtn.disabled = true;
+
+        // Update global connected state
+        this.connected = this.ecu1Live && this.ecu2Live;
+        this._updateConnPill();
+
+        if (!this.ecu1Live && !this.ecu2Live) {
+            document.getElementById('hwDisAllBtn').disabled = true;
+            if (this.testRunning) this._stopTest();
+        }
+    }
+
+    async _hwDisconnect(n) {
+        if (n===1) { this.looping1=false; }
+        else       { this.looping2=false; }
+
+        // Cancel reader first so port.close() doesn't hang
+        if (n===1 && this.reader1) { try { await this.reader1.cancel(); } catch(e){} this.reader1=null; }
+        if (n===2 && this.reader2) { try { await this.reader2.cancel(); } catch(e){} this.reader2=null; }
+
+        // Small delay to let the reader release the lock
+        await new Promise(r => setTimeout(r, 100));
+
+        const port = n===1 ? this.port1 : this.port2;
+        if (port) {
+            try { await port.close(); } catch(e){ console.warn('close err:',e.message); }
+        }
+        this._forceCloseECU(n);
+        this._log('system','SYS',`ECU ${n} disconnected by user.`);
+        this.notify('info',`ECU ${n} Disconnected`,'Port released.');
+    }
+
+    async _hwDisAll() {
+        if (this.testRunning) this._stopTest();
+        await this._hwDisconnect(1);
+        await this._hwDisconnect(2);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  SERIAL READ LOOP — FIX 2 (hardware readings shown)
+    // ─────────────────────────────────────────────────────────────
+    async _startReadLoop(n) {
+        const getPort   = () => n===1 ? this.port1 : this.port2;
+        const isLooping = () => n===1 ? this.looping1 : this.looping2;
+        const name      = n===1 ? 'ECU1' : 'ECU2';
+
+        if (n===1) this.looping1=true; else this.looping2=true;
+
+        this._log('system','SYS',`Reading from ${name}…`);
+
+        while (isLooping()) {
+            const port = getPort();
+            if (!port || !port.readable) break;
+
+            let reader;
+            try {
+                reader = port.readable.getReader();
+                if (n===1) this.reader1=reader; else this.reader2=reader;
+
+                const dec = new TextDecoder('utf-8');
+
+                while (isLooping()) {
+                    let result;
+                    try {
+                        result = await reader.read();
+                    } catch(readErr) {
+                        // Port was closed/unplugged mid-read
+                        if (isLooping()) {
+                            this._log('error','ERR',`${name} read failed: ${readErr.message}`);
+                            this._forceCloseECU(n);
+                        }
+                        break;
+                    }
+
+                    const { value, done } = result;
+                    if (done) {
+                        // Port closed gracefully (user disconnect)
+                        break;
+                    }
+                    if (!value || value.length===0) continue;
+
+                    const chunk = dec.decode(value, { stream: true });
+
+                    // Accumulate in buffer and drain complete lines
+                    if (n===1) { this.buf1 += chunk; this._drainBuf(1, name); }
+                    else       { this.buf2 += chunk; this._drainBuf(2, name); }
+                }
+
+            } catch (outerErr) {
+                if (isLooping()) {
+                    this._log('error','ERR',`${name} loop error: ${outerErr.message}`);
+                    this._forceCloseECU(n);
+                }
+            } finally {
+                try { reader && reader.releaseLock(); } catch(e){}
+                if (n===1) this.reader1=null; else this.reader2=null;
+            }
+
+            // If loop ended unexpectedly but still flagged active, small delay before retry
+            if (isLooping() && getPort()) {
+                await new Promise(r => setTimeout(r, 300));
+            } else {
+                break; // Exit cleanly
+            }
+        }
+        this._log('system','SYS',`${name} read loop ended.`);
+    }
+
+    // ── Drain buffer into complete lines ─────────────────────────
+    _drainBuf(n, name) {
+        let buf = n===1 ? this.buf1 : this.buf2;
+        const lines = buf.split('\n');
+        const tail  = lines.pop(); // keep incomplete last line
+        if (n===1) this.buf1=tail; else this.buf2=tail;
+        for (const raw of lines) {
+            const line = raw.replace(/\r/g,'').trim();
+            if (line) this._parseLine(line, name, n);
+        }
+    }
+
+    // ── Parse one Arduino line — FIX 2 ───────────────────────────
+    _parseLine(line, name, n) {
+        if (line.startsWith('TX:')) {
+            /*  TX:<CANID>:<PARAM>:<VALUE>  */
+            const p = line.split(':');
+            const canId = p[1]||'0x000', param=p[2]||'DATA', val=p[3]||'0';
+            this.stats.tx++;
+            this._updateStats();
+            this._log('tx','TX',`[${name}] [${canId}] ${param}=${val}`);
+            this._addRow(canId, param, val, 'TX', 'Sent');
+            this._updateGauge(param, parseFloat(val));
+            this._updateECU1Metric('e1tx', this.stats.tx);
+            this._tickerUpdate(1, `${canId} ${param}=${val}`);
+            this._updateCharts();
+        } else if (line.startsWith('RX:')) {
+            /*  RX:<CANID>:<VALUE>:<CRC>:<STATUS>  */
+            const p = line.split(':');
+            const canId = p[1]||'0x000', val=p[2]||'0';
+            const status = (p[4]||p[3]||'VALID').toUpperCase();
+            const ok = status==='VALID'||status==='OK';
+            this.stats.rx++; if(ok) this.stats.ok++; else this.stats.err++;
+            this._updateStats();
+            this._log(ok?'rx':'error', ok?'RX':'ERR',
+                `[${name}] [${canId}] ${val} [${ok?'VALID':'INVALID'}]`);
+            this._addRow(canId,'Received',val,'RX',ok?'Valid':'Invalid');
+            this._updateECU2Metrics();
+            this._tickerUpdate(2, `${canId} val=${val} [${ok?'OK':'ERR'}]`);
+            this._updateCharts();
+        } else if (line.startsWith('ACK:')) {
+            const m=line.slice(4);
+            this._log('system','ACK',`[${name}] ${m}`);
+            const el=document.getElementById('e1ack');
+            if(el) el.textContent=parseInt(el.textContent)+1;
+        } else if (line.startsWith('ERR:')) {
+            this.stats.err++;
+            this._updateStats();
+            this._log('error','ERR',`[${name}] ${line.slice(4)}`);
+        } else if (line.startsWith('STATS:')) {
+            const el=document.getElementById('tMsgs');
+            if(el) el.textContent=line.slice(6).trim();
+        } else if (line.startsWith('TEST:')) {
+            const sub=line.slice(5).toUpperCase();
+            if(sub==='END'||sub==='COMPLETE') this._stopTest();
+        } else {
+            // Raw Arduino serial output
+            this._log('raw','RAW',`[${name}] ${line}`);
+        }
+    }
+
+    // ── Update tickers ───────────────────────────────────────────
+    _tickerUpdate(n, text) {
+        const el = document.getElementById(`e${n}ticker`);
+        if (!el) return;
+        el.classList.add('active');
+        el.innerHTML = `<span>Last:</span> ${text}`;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  TEST CONTROL
+    // ─────────────────────────────────────────────────────────────
+    _startTest(phase) {
+        if (!this.connected) { this.notify('warning','Not Connected','Connect ECUs first.'); return; }
+        if (this.mode!=='simulation' && (!this.ecu1Live||!this.ecu2Live)) {
+            this.notify('warning','ECUs Required','Connect both ECUs for hardware tests.'); return;
+        }
+        this.testRunning = true;
+        this.testPhase   = phase;
+        this.testStart   = Date.now();
+
+        document.getElementById('testBadge').textContent = phase;
+        document.getElementById('testBadge').className   = 'badge bs';
+        document.getElementById('startInBtn').disabled    = true;
+        document.getElementById('startFinalBtn').disabled = true;
+        document.getElementById('stopBtn').disabled       = false;
+
+        this._log('system','SYS',`${phase} test started.`);
+        this.notify('success','Test Started',`${phase} phase running.`);
+
+        this._durTimer = setInterval(() => this._tickDuration(), 1000);
+
+        if (this.mode==='simulation') {
+            this._runSim();
+        } else {
+            // Send command to hardware
+            this._writePort(1,`START:${phase}`);
+            this._writePort(2,`START:${phase}`);
+            this._log('system','SYS',`Sent START:${phase} to hardware ECUs.`);
+        }
+    }
+
+    _stopTest() {
+        this.testRunning = false;
+        clearInterval(this._simTimer); this._simTimer = null;
+        clearInterval(this._durTimer); this._durTimer = null;
+
+        if (this.mode!=='simulation') {
+            this._writePort(1,'STOP'); this._writePort(2,'STOP');
+        }
+        document.getElementById('testBadge').textContent  = 'Completed';
+        document.getElementById('testBadge').className    = 'badge bi';
+        document.getElementById('startInBtn').disabled    = false;
+        document.getElementById('startFinalBtn').disabled = false;
+        document.getElementById('stopBtn').disabled       = true;
+
+        const dur = document.getElementById('tDur').textContent;
+        document.getElementById('rDur').textContent = dur;
+        this._log('system','SYS',`Test done. Success: ${this._rate()}%`);
+        this.notify('info','Test Complete',`Success rate: ${this._rate()}%`);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  SIMULATION ENGINE — FIX 1
+    // ─────────────────────────────────────────────────────────────
+    _runSim() {
+        const params = [
+            { id:'0x100', name:'ENGINE_RPM',  min:800,  max:6000 },
+            { id:'0x101', name:'SPEED_KPH',   min:0,    max:180  },
+            { id:'0x102', name:'TEMP_C',       min:60,   max:115  },
+            { id:'0x103', name:'FUEL_%',       min:10,   max:100  },
+            { id:'0x104', name:'THROTTLE_%',   min:0,    max:100  },
+            { id:'0x105', name:'VOLTAGE_V',    min:11.5, max:14.8 },
+        ];
+        const total = this.cfg.simCount;
+        let count = 0;
+
+        // Clear previous timer defensively
+        if (this._simTimer) { clearInterval(this._simTimer); this._simTimer=null; }
+
+        this._simTimer = setInterval(() => {
+            // ── Stop condition ──
+            if (!this.testRunning || count >= total) {
+                clearInterval(this._simTimer); this._simTimer=null;
+                if (this.testRunning) this._stopTest();
+                return;
+            }
+
+            const p    = params[count % params.length];
+            const val  = parseFloat((Math.random()*(p.max-p.min)+p.min).toFixed(1));
+            const ok   = (Math.random()*100) > this.cfg.errorRate;
+
+            // ── Update counters ──
+            this.stats.tx++; this.stats.rx++;
+            if (ok) this.stats.ok++; else this.stats.err++;
+            this._updateStats();  // ← FIX 1: was missing in old code
+
+            // ── Log to monitor ──
+            this._log('tx',  'TX',  `[SIM] [${p.id}] ${p.name}=${val}`);
+            this._log(ok?'rx':'error', ok?'RX':'ERR',
+                      `[SIM] [${p.id}] ${val} [${ok?'VALID':'INVALID'}]`);
+
+            // ── Update table ──
+            this._addRow(p.id, p.name, val, 'TX/RX', ok?'Valid':'Invalid');
+
+            // ── Update gauges ── FIX 1: was not being called
+            this._updateGauge(p.name, val);
+
+            // ── Update ECU metrics ──
+            document.getElementById('e1tx').textContent   = this.stats.tx;
+            document.getElementById('e2rx').textContent   = this.stats.rx;
+            document.getElementById('e2valid').textContent= this.stats.ok;
+            document.getElementById('e2inv').textContent  = this.stats.err;
+            document.getElementById('e2lat').textContent  = Math.floor(Math.random()*5+1);
+            this._tickerUpdate(1,`${p.id} ${p.name}=${val}`);
+            this._tickerUpdate(2,`${p.id} val=${val} [${ok?'OK':'ERR'}]`);
+
+            if (this.testStart) {
+                const sec = Math.max((Date.now()-this.testStart)/1000,1);
+                document.getElementById('e1rate').textContent = Math.round(this.stats.tx/sec);
+            }
+
+            // ── Progress bar ──
+            count++;
+            const pct = (count/total)*100;
+            document.getElementById('progressFill').style.width = pct+'%';
+            document.getElementById('tProg').textContent  = Math.round(pct)+'%';
+            document.getElementById('tMsgs').textContent  = count;
+
+            // ── Charts ── FIX 1: chart update now called
+            this._updateCharts();
+
+        }, this.cfg.simSpeed);  // ← FIX 1: uses correct configured speed
+    }
+
+    _tickDuration() {
+        if (!this.testStart) return;
+        const s = Math.floor((Date.now()-this.testStart)/1000);
+        const str = `${Math.floor(s/60)}:${(s%60).toString().padStart(2,'0')}`;
+        document.getElementById('tDur').textContent = str;
+        document.getElementById('rDur').textContent = str;
+    }
+
+    _rate() {
+        return this.stats.rx>0 ? Math.round((this.stats.ok/this.stats.rx)*100) : 0;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  WRITE TO HARDWARE PORT
+    // ─────────────────────────────────────────────────────────────
+    async _writePort(n, text) {
+        const port = n===1 ? this.port1 : this.port2;
+        if (!port || !port.writable) return;
+        try {
+            const w = port.writable.getWriter();
+            await w.write(new TextEncoder().encode(text+'\n'));
+            w.releaseLock();
+        } catch(e) { this._log('error','ERR',`Write ECU${n}: ${e.message}`); }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  UI HELPERS
+    // ─────────────────────────────────────────────────────────────
+    _updateConnPill() {
+        const dot  = document.getElementById('connDot');
+        const text = document.getElementById('connText');
+        if (this.ecu1Live && this.ecu2Live) {
+            dot.className='conn-dot connected'; text.textContent='Connected';
+        } else if (this.ecu1Live || this.ecu2Live) {
+            dot.className='conn-dot partial'; text.textContent='Partial';
+        } else {
+            dot.className='conn-dot'; text.textContent='Disconnected';
+        }
+    }
+
+    _setECUOnline(n, label) {
+        document.getElementById(`ecu${n}Card`).className  = 'ecu-card online';
+        document.getElementById(`ecu${n}Badge`).className = 'ecu-badge online';
+        document.getElementById(`ecu${n}Badge`).textContent = 'Online';
+        document.getElementById(`ecu${n}PortLbl`).textContent = label||'Connected';
+        document.getElementById(`ecu${n}ErrMsg`).classList.remove('show');
+        document.getElementById(`e${n}ticker`).classList.add('active');
+    }
+
+    _setECUOffline(n) {
+        document.getElementById(`ecu${n}Card`).className  = 'ecu-card';
+        document.getElementById(`ecu${n}Badge`).className = 'ecu-badge offline';
+        document.getElementById(`ecu${n}Badge`).textContent = 'Offline';
+        document.getElementById(`ecu${n}PortLbl`).textContent = 'No port assigned';
+        document.getElementById(`e${n}ticker`).classList.remove('active');
+    }
+
+    _setECUConnecting(n) {
+        document.getElementById(`ecu${n}Card`).className  = 'ecu-card connecting';
+        document.getElementById(`ecu${n}Badge`).className = 'ecu-badge connecting';
+        document.getElementById(`ecu${n}Badge`).textContent = 'Connecting…';
+        document.getElementById(`ecu${n}PortLbl`).textContent = 'Selecting port…';
+    }
+
+    _setECUError(n, msg) {
+        document.getElementById(`ecu${n}Card`).className  = 'ecu-card ec-error';
+        document.getElementById(`ecu${n}Badge`).className = 'ecu-badge ec-error';
+        document.getElementById(`ecu${n}Badge`).textContent = 'Error';
+        document.getElementById(`ecu${n}PortLbl`).textContent = 'Connection failed';
+        const e = document.getElementById(`ecu${n}ErrMsg`);
+        e.textContent = '⚠ '+msg; e.classList.add('show');
+    }
+
+    _updateStats() {
+        document.getElementById('sTx').textContent  = this.stats.tx;
+        document.getElementById('sRx').textContent  = this.stats.rx;
+        document.getElementById('sOk').textContent  = this.stats.ok;
+        document.getElementById('sErr').textContent = this.stats.err;
+        document.getElementById('rTotal').textContent      = this.stats.tx+this.stats.rx;
+        document.getElementById('rSuccessRate').textContent= this._rate()+'%';
+        document.getElementById('tRate').textContent       = this._rate()+'%';
+    }
+
+    _updateECU1Metric(id, val) {
+        const el=document.getElementById(id); if(el) el.textContent=val;
+    }
+    _updateECU2Metrics() {
+        document.getElementById('e2rx').textContent    = this.stats.rx;
+        document.getElementById('e2valid').textContent = this.stats.ok;
+        document.getElementById('e2inv').textContent   = this.stats.err;
+        document.getElementById('e2lat').textContent   = Math.floor(Math.random()*8+1);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  GAUGES — FIX 1 (now actually called from sim + hardware)
+    // ─────────────────────────────────────────────────────────────
+    _updateGauge(param, val) {
+        const map = {
+            ENGINE_RPM:  { g:'gRpm',  v:'vRpm',  max:8000, fmt:v=>(v/1000).toFixed(1) },
+            SPEED_KPH:   { g:'gSpd',  v:'vSpd',  max:200,  fmt:v=>Math.round(v)       },
+            TEMP_C:      { g:'gTmp',  v:'vTmp',  max:150,  fmt:v=>Math.round(v)       },
+            'FUEL_%':    { g:'gFuel', v:'vFuel', max:100,  fmt:v=>Math.round(v)       },
+            'THROTTLE_%':{ g:'gThr',  v:'vThr',  max:100,  fmt:v=>Math.round(v)       },
+            VOLTAGE_V:   { g:'gVolt', v:'vVolt', max:16,   fmt:v=>v.toFixed(1)        },
+        };
+        const m = map[param]; if (!m) return;
+        const pct    = Math.min(Math.max(val/m.max, 0), 1);
+        const offset = 314 - pct*314;
+        const gEl = document.getElementById(m.g);
+        const vEl = document.getElementById(m.v);
+        if (gEl) gEl.style.strokeDashoffset = offset;
+        if (vEl) vEl.textContent = m.fmt(val);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  MONITOR
+    // ─────────────────────────────────────────────────────────────
+    _log(type, tag, msg) {
+        if (this.monPaused) return;
+        const body = document.getElementById('monitorBody');
+        const el   = document.createElement('div');
+        el.className   = `log-line ${type}`;
+        el.dataset.type = type;
+        const tagClass = {'ERR':'err','RX':'rx','TX':'tx','SYS':'sys','ACK':'ack','RAW':'raw'}[tag] || 'sys';
+        el.innerHTML = `<span class="lt">${new Date().toLocaleTimeString()}</span>`
+                     + `<span class="ltype ${tagClass}">${tag}</span>`
+                     + `<span class="lmsg">${msg}</span>`;
+        body.appendChild(el);
+
+        if (this.activeFilter!=='all' && type!==this.activeFilter) el.style.display='none';
+
+        body.scrollTop = body.scrollHeight;
+
+        while (body.children.length > this.cfg.maxLogs)
+            body.removeChild(body.firstChild);
+    }
+
+    _togglePause() {
+        this.monPaused = !this.monPaused;
+        document.getElementById('pauseBtn').innerHTML = this.monPaused
+            ? '<i class="ri-play-fill"></i>' : '<i class="ri-pause-fill"></i>';
+    }
+
+    _clearMon() {
+        document.getElementById('monitorBody').innerHTML='';
+        this._log('system','SYS','Monitor cleared.');
+    }
+
+    _setFilter(tab) {
+        document.querySelectorAll('.mon-tab').forEach(t=>t.classList.remove('active'));
+        tab.classList.add('active');
+        this.activeFilter = tab.dataset.filter;
+        document.querySelectorAll('.log-line').forEach(el => {
+            el.style.display = (this.activeFilter==='all'||el.dataset.type===this.activeFilter)
+                ? 'flex' : 'none';
+        });
+    }
+
+    _exportLogs() {
+        const lines=[];
+        document.querySelectorAll('.log-line').forEach(el=>{
+            const t=el.querySelector('.lt')?.textContent||'';
+            const k=el.querySelector('.ltype')?.textContent||'';
+            const m=el.querySelector('.lmsg')?.textContent||'';
+            lines.push(`[${t}] [${k}] ${m}`);
+        });
+        this._download(lines.join('\n'), `smartcan_logs_${this._stamp()}.txt`);
+        this.notify('success','Exported','Logs saved.');
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  TABLE
+    // ─────────────────────────────────────────────────────────────
+    _addRow(canId, param, val, dir, status) {
+        const tbody = document.getElementById('dataBody');
+        const tr    = document.createElement('tr');
+        const db    = dir.includes('TX')?'bs':'bi';
+        const sb    = (status==='Valid'||status==='Sent')?'bs':'bd';
+        tr.innerHTML = `<td>${this.testData.length+1}</td>`
+            +`<td>${new Date().toLocaleTimeString()}</td>`
+            +`<td><span class="badge ${db}">${dir}</span></td>`
+            +`<td><code>${canId}</code></td>`
+            +`<td>${param}</td><td>${val}</td>`
+            +`<td>${this.testPhase}</td>`
+            +`<td><span class="badge ${sb}">${status}</span></td>`;
+        tbody.insertBefore(tr, tbody.firstChild);
+        this.testData.push({
+            timestamp:new Date().toLocaleTimeString(),
+            direction:dir, canId, param, value:String(val),
+            phase:this.testPhase, status
+        });
+        while (tbody.children.length>250) tbody.removeChild(tbody.lastChild);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  CHARTS — FIX 1 (chart update was not firing in simulation)
+    // ─────────────────────────────────────────────────────────────
+    _initCharts() {
+        const c1 = document.getElementById('chartSuccess')?.getContext('2d');
+        if (c1) {
+            this.chartOk = new Chart(c1, {
+                type:'doughnut',
+                data:{ labels:['Success','Errors'], datasets:[{ data:[1,0], backgroundColor:['#10b981','#ef4444'], borderWidth:0 }] },
+                options:{ responsive:true, maintainAspectRatio:false, cutout:'76%', animation:{ duration:300 },
+                    plugins:{ legend:{ position:'bottom', labels:{ color:'#a0a0b0', padding:14 } } } }
+            });
+        }
+        const c2 = document.getElementById('chartFlow')?.getContext('2d');
+        if (c2) {
+            this.chartFlow = new Chart(c2, {
+                type:'line',
+                data:{ labels:[], datasets:[
+                    { label:'TX',     data:[], borderColor:'#10b981', backgroundColor:'rgba(16,185,129,.1)', fill:true, tension:.4, borderWidth:2, pointRadius:0 },
+                    { label:'RX',     data:[], borderColor:'#3b82f6', backgroundColor:'rgba(59,130,246,.1)', fill:true, tension:.4, borderWidth:2, pointRadius:0 },
+                    { label:'Errors', data:[], borderColor:'#ef4444', backgroundColor:'rgba(239,68,68,.08)', fill:true, tension:.4, borderWidth:2, pointRadius:0 },
+                ]},
+                options:{ responsive:true, maintainAspectRatio:false, animation:{ duration:0 },  // duration:0 = no lag
+                    plugins:{ legend:{ display:false } },
+                    scales:{
+                        x:{ grid:{ color:'rgba(255,255,255,.04)' }, ticks:{ color:'#6b6b7b', maxTicksLimit:8, font:{size:10} } },
+                        y:{ grid:{ color:'rgba(255,255,255,.04)' }, ticks:{ color:'#6b6b7b', font:{size:10} }, beginAtZero:true }
+                    }
+                }
+            });
+        }
+    }
+
+    _updateCharts() {
+        // Success doughnut
+        if (this.chartOk) {
+            this.chartOk.data.datasets[0].data = [
+                Math.max(this.stats.ok,  0),
+                Math.max(this.stats.err, 0)
+            ];
+            this.chartOk.update('none'); // 'none' = instant, no animation lag
+        }
+
+        // Flow chart — throttle to every 2nd call for performance
+        this._chartCallCount = (this._chartCallCount||0)+1;
+        if (this.chartFlow && this._chartCallCount%2===0) {
+            const t = new Date().toLocaleTimeString();
+            if (this.cLabels.length >= 40) {
+                this.cLabels.shift(); this.cTx.shift(); this.cRx.shift(); this.cErr.shift();
+            }
+            this.cLabels.push(t);
+            this.cTx.push(this.stats.tx);
+            this.cRx.push(this.stats.rx);
+            this.cErr.push(this.stats.err);
+            this.chartFlow.data.labels           = this.cLabels;
+            this.chartFlow.data.datasets[0].data = this.cTx;
+            this.chartFlow.data.datasets[1].data = this.cRx;
+            this.chartFlow.data.datasets[2].data = this.cErr;
+            this.chartFlow.update('none');
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  EXPORT
+    // ─────────────────────────────────────────────────────────────
+    _exportCSV() {
+        if (!this.testData.length) { this.notify('warning','No Data','Run a test first.'); return; }
+        let csv='Timestamp,Direction,CAN ID,Parameter,Value,Phase,Status\n';
+        this.testData.forEach(r=>{
+            csv+=`"${r.timestamp}","${r.direction}","${r.canId}","${r.param}","${r.value}","${r.phase}","${r.status}"\n`;
+        });
+        this._download(csv, `smartcan_${this._stamp()}.csv`);
+        this.notify('success','CSV Saved','Data exported.');
+    }
+
+    _exportPDF() {
+        if (!this.testData.length) { this.notify('warning','No Data','Run a test first.'); return; }
+        try {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.setFillColor(99,102,241);
+            doc.rect(0,0,210,38,'F');
+            doc.setTextColor(255,255,255);
+            doc.setFontSize(22); doc.setFont('helvetica','bold');
+            doc.text('SmartCAN Pro — Test Report',105,22,{align:'center'});
+            doc.setFontSize(9); doc.setFont('helvetica','normal');
+            doc.text(`Generated: ${new Date().toLocaleString()}`,105,32,{align:'center'});
+
+            doc.setTextColor(30,30,30);
+            doc.autoTable({
+                startY:44,
+                head:[['Metric','Value']],
+                body:[
+                    ['Phase',     this.testPhase],
+                    ['Mode',      this.mode],
+                    ['Duration',  document.getElementById('tDur').textContent],
+                    ['TX',        this.stats.tx],
+                    ['RX',        this.stats.rx],
+                    ['Successful',this.stats.ok],
+                    ['Errors',    this.stats.err],
+                    ['Success %', this._rate()+'%'],
+                ],
+                theme:'striped', headStyles:{fillColor:[99,102,241]}, styles:{fontSize:10}
+            });
+
+            const sy = doc.lastAutoTable.finalY+12;
+            doc.autoTable({
+                startY:sy,
+                head:[['#','Time','Dir','CAN ID','Param','Value','Status']],
+                body:this.testData.slice(0,100).map((r,i)=>[i+1,r.timestamp,r.direction,r.canId,r.param,r.value,r.status]),
+                theme:'striped', headStyles:{fillColor:[99,102,241]}, styles:{fontSize:8}
+            });
+
+            const pages=doc.internal.getNumberOfPages();
+            for(let i=1;i<=pages;i++){
+                doc.setPage(i); doc.setFontSize(9); doc.setTextColor(160);
+                doc.text(`Page ${i}/${pages} — SmartCAN Pro`, 105,
+                    doc.internal.pageSize.getHeight()-8,{align:'center'});
+            }
+            doc.save(`SmartCAN_Report_${this._stamp()}.pdf`);
+            this.notify('success','PDF Saved','Report generated.');
+        } catch(e) { this.notify('error','PDF Error',e.message); }
+    }
+
+    _download(content, name) {
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(new Blob([content],{type:'text/plain'}));
+        a.download=name; a.click(); URL.revokeObjectURL(a.href);
+    }
+
+    _stamp() { return new Date().toISOString().slice(0,19).replace(/[:T]/g,'-'); }
+
+    // ─────────────────────────────────────────────────────────────
+    //  RESET
+    // ─────────────────────────────────────────────────────────────
+    _resetAll() {
+        if (this.testRunning) { this.notify('warning','Running','Stop test first.'); return; }
+        this.stats={tx:0,rx:0,ok:0,err:0};
+        this.testData=[];
+        this.cLabels=[];this.cTx=[];this.cRx=[];this.cErr=[];
+        this.testStart=null; this._chartCallCount=0;
+
+        this._updateStats();
+        this._clearMon();
+        document.getElementById('dataBody').innerHTML='';
+        document.getElementById('progressFill').style.width='0%';
+        ['tProg','tMsgs','tDur','tRate','rDur'].forEach(id=>{
+            const el=document.getElementById(id);
+            if(el) el.textContent=id==='tProg'||id==='tRate'?'0%':'0:00';
+        });
+        document.getElementById('tMsgs').textContent='0';
+        document.getElementById('testBadge').textContent='Ready';
+        document.getElementById('testBadge').className='badge bw';
+
+        // Reset gauges
+        ['gRpm','gSpd','gTmp','gFuel','gThr','gVolt'].forEach(id=>{
+            const el=document.getElementById(id); if(el) el.style.strokeDashoffset='314';
+        });
+        ['vRpm','vSpd','vTmp','vFuel','vThr'].forEach(id=>{
+            const el=document.getElementById(id); if(el) el.textContent='0';
+        });
+        const vv=document.getElementById('vVolt'); if(vv) vv.textContent='0.0';
+
+        // Reset ECU metrics
+        ['e1tx','e1ack','e1err','e1rate','e2rx','e2valid','e2inv','e2lat'].forEach(id=>{
+            const el=document.getElementById(id); if(el) el.textContent='0';
+        });
+
+        if(this.chartOk){ this.chartOk.data.datasets[0].data=[1,0]; this.chartOk.update(); }
+        if(this.chartFlow){ this.chartFlow.data.labels=[]; this.chartFlow.data.datasets.forEach(d=>d.data=[]); this.chartFlow.update(); }
+
+        this.notify('info','Reset','All data cleared.');
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  NOTIFICATIONS
+    // ─────────────────────────────────────────────────────────────
+    notify(type, title, msg) {
+        const icons={success:'ri-checkbox-circle-fill',error:'ri-error-warning-fill',warning:'ri-alert-fill',info:'ri-information-fill'};
+        const el=document.createElement('div');
+        el.className=`notif ${type}`;
+        el.innerHTML=`<i class="notif-icon ${icons[type]}"></i><div class="notif-body"><div class="notif-title">${title}</div><div class="notif-msg">${msg}</div></div><button class="notif-x">✕</button>`;
+        document.getElementById('notifContainer').appendChild(el);
+        el.querySelector('.notif-x').addEventListener('click',()=>this._dismissNotif(el));
+        setTimeout(()=>this._dismissNotif(el), 6000);
+        const c=document.getElementById('notifContainer');
+        while(c.children.length>5) c.removeChild(c.firstChild);
+    }
+
+    _dismissNotif(el) {
+        if(!el.parentNode) return;
+        el.style.cssText='opacity:0;transform:translateX(110%);transition:.3s;';
+        setTimeout(()=>el.remove(), 300);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  PORT LABEL HELPER
+    // ─────────────────────────────────────────────────────────────
+    _portLabel(info) {
+        const v={0x2341:'Arduino SA',0x2A03:'Arduino.org',0x1A86:'CH340',0x0403:'FTDI',0x10C4:'CP210x',0x067B:'PL2303',0x0483:'STM32',0x16C0:'Teensy'};
+        if (info?.usbVendorId) {
+            const name = v[info.usbVendorId]||`VID:0x${info.usbVendorId.toString(16).toUpperCase()}`;
+            const pid  = info.usbProductId ? ` PID:0x${info.usbProductId.toString(16).toUpperCase()}` : '';
+            return `${name}${pid}`;
+        }
+        return 'Serial Device';
+    }
+}
+
+// Boot
+const app = new SmartCANPro();
+</script>
+</body>
+</html>
+
+
+##diva backup website
